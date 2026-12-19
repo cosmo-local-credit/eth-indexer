@@ -88,13 +88,35 @@ Every event row links back to a `tx` row via `tx_id`. Contract addresses in even
 | `token_out_address` | VARCHAR(42) | Token being bought out of the pool. |
 | `in_value` | NUMERIC | Raw amount of `token_in` sold. |
 | `out_value` | NUMERIC | Raw amount of `token_out` received. |
-| `fee` | NUMERIC | Raw fee charged by the pool (same unit as `in_value`). |
+| `fee` | NUMERIC | Pool fee in output-token base units for Protocol v1.1.0; separate from any additional protocol fee. Confirm event semantics for older contract versions before combining datasets. |
 | `contract_address` | VARCHAR(42) | Pool contract. Join to `pools` for name/symbol. |
 | `log_index` | BIGINT | Log position within the transaction. |
 
 ---
 
-#### `pool_deposit` — Liquidity pool deposit events
+#### `pool_deposit` — Checked Pool deposit-path events
+
+For rows whose linked `tx.success` is true, this table records the Pool's
+`Deposit` event from an explicit `deposit()` call or the input leg of a swap.
+Rows linked to a failed transaction describe attempted operations, not settled
+movements; exclude them from successful flow totals. It is not a complete
+ledger of everything received at a Pool address. An ordinary token send emits
+a token-transfer event without a Pool `Deposit` event or reciprocal swap output.
+The current CLC App **Deposit** action uses that ordinary-send path.
+
+A successful swap can produce `token_transfer`, `pool_deposit`, and `pool_swap`
+rows for the same input. Keep the raw evidence, but do not sum those amounts
+as separate contributions. Reconcile incoming and outgoing token movements and
+actual balances at a consistent block, within the tracker's recognized-contract
+coverage. A Core activity label such as `deposited` is a derived classification,
+not proof that `SwapPool.deposit()` was called.
+
+Protocol v1.1.0's credit limit checks the current balance plus requested checked
+input. Direct sends can put holdings above the threshold. At or above it, no
+more of the same token can be swapped in until headroom returns; eligible
+output swaps can still reduce holdings. See the maintained
+[Pool reference](https://software.cosmolocal.credit/contracts/pools#credit-limits-and-direct-contributions)
+and [indexer reference](https://software.cosmolocal.credit/eth-indexer/).
 
 | Column | Type | Description |
 |---|---|---|
